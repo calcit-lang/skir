@@ -253,6 +253,7 @@
             -> node/NodeServerHost
             :generics R V
             :features :io :js-ffi :state
+            :open :decode
           :tests $ [] $ %{} 'TestEntry (:name |effectful-handler-contract)
             :code $ quote $ let
                 *seen $ ref 0
@@ -339,6 +340,7 @@
             -> Unit
             :generics R
             :features :io :js-ffi :state
+            :open :decode
         'query-params->map $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn query-params->map (value)
             let
