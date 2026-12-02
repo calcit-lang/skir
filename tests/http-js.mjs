@@ -33,6 +33,9 @@ const options = calcit._PCT__$o__$o_(
 const server = create_server_$x_(
   (request) => {
     requests.push(request);
+    if (calcit._$n_struct_$o_get(request, calcit.to_tag("url")) === "/promise") {
+      return Promise.resolve(calcit._$n__$M_(tags.code, 202, tags.body, "async-ok"));
+    }
     return calcit._$n__$M_(tags.code, 200, tags.body, "skir-ok");
   },
   options,
@@ -67,6 +70,9 @@ try {
     ["1", "3"],
   );
   assert.equal(calcit.option_$o_unwrap(calcit.get(queryAt(2), "empty")), "");
+  const asyncResponse = await fetch(`${origin}/promise`, { signal: AbortSignal.timeout(5000) });
+  assert.equal(asyncResponse.status, 202);
+  assert.equal(await asyncResponse.text(), "async-ok");
   const renderDemo = (path) => render_$x_(calcit.assoc(requests[0], calcit.to_tag("url"), path), null);
   assert.equal(calcit._$n_struct_$o_get(renderDemo("/json"), tags.code), 200);
   for (const path of ["/", "/missing", "/home/tail"]) {

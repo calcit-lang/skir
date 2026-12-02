@@ -16,7 +16,7 @@
     },
     "skir.core/handle-request!": {
       "schema-dynamic/intentional-js-ffi": 1,
-      "unsafe-coerce/explicit-unsafe": 2
+      "unsafe-coerce/explicit-unsafe": 1
     },
     "skir.core/reset-req-handler!": {
       "schema-dynamic/js-ffi-non-host": 1
