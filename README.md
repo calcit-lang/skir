@@ -77,7 +77,7 @@ cond
 
 ### Development
 
-使用 Node 24、Yarn 4.18.0 和 Calcit 0.53.0：
+使用 Node 24、Yarn 4.18.0 和 Calcit 0.57.0：
 
 ```sh
 caps --strict --ci
