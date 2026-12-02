@@ -324,7 +324,7 @@
                           callback-handler $ fn (response-data) (write-response! res response-data)
                       (shared/promise? response)
                         let
-                            promise $ unsafe-coerce response 'js-ffi.shared/PromiseHost
+                            promise $ js-cast response 'js-ffi.shared/PromiseHost
                           promise .then! $ fn (result) (write-response! res result)
                           promise .catch! $ fn (err) (js/console.error err) (raise err)
                           , &unit
