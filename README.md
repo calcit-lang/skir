@@ -8,7 +8,7 @@ Skir - an over-simplified HTTP Node.js server toolkit
 
 请求处理器可显式声明 IO、状态和 JS FFI 效果；服务器注册和热重载入口保留相应效果。原有纯处理器和同步、异步响应形式仍受支持。
 
-0.0.51 候选配对 Calcit CLI 和 `@calcit/procs` **0.58.2**，使用正式 Router **0.12.24**、Respo **0.20.7** 与 JS-FFI **0.2.34**；消费者升级时需统一依赖图、重新安装依赖并生成 JS。已发布的 0.0.50 使用 Calcit 0.57.0。
+0.0.52 候选配对 Calcit CLI 和 `@calcit/procs` **0.60.1**，使用正式 Router **0.12.24**、Respo **0.20.7** 与 JS-FFI **0.2.34**；消费者升级时需统一依赖图、重新安装依赖并生成 JS。已发布的 0.0.51 使用 Calcit 0.58.2。
 
 新 handler 可用 `create-typed-server!` 注册，返回 `ResponseAction`。旧的 `create-server!` 与 `reset-req-handler!` 继续接收原有的 Map、回调、Promise 和 `:effect`。
 `get!` 与旧版 `create-server!` 的选项 Map 改用泛型值类型，保留现有调用形态和运行时选项解析。
