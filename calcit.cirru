@@ -437,13 +437,13 @@
                   try-decode-map-as edn-res $ Map Dynamic Dynamic
                   (:ok value) value
                   (:err _) (raise "|expects response map")
-              js-set res :status-code $ match (get edn-res :code)
+              calcit.js/js-set res :status-code $ match (get edn-res :code)
                 (:some response-code)
                   match (try-decode-map-as response-code Number)
                     (:ok code) code
                     (:err _) 200
                 (:none) 200
-              js-set res :status-message $ match (get edn-res :message)
+              calcit.js/js-set res :status-message $ match (get edn-res :message)
                 (:some response-message)
                   match (try-decode-map-as response-message String)
                     (:ok message) message
@@ -473,15 +473,15 @@
                 do
                   js/Reflect.apply (js/Reflect.get res |destroy) res $ js/Array.of
                   , &unit
-                do (js-set res :status-code 500) (js-set res :status-message "|Server Error")
+                do (calcit.js/js-set res :status-code 500) (calcit.js/js-set res :status-message "|Server Error")
                   res .end! $ str (to-lispy-string err) &newline &newline
             , &unit
           :examples $ []
           :schema $ quote $ Fn node/NodeServerResponseHost E (-> Unit) (:generics E) (:features :js-ffi)
         'write-typed-response! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn write-typed-response! (res response)
-            js-set res :status-code $ :code response
-            js-set res :status-message $ .unwrap-or (:message response) |OK
+            calcit.js/js-set res :status-code $ :code response
+            calcit.js/js-set res :status-message $ .unwrap-or (:message response) |OK
             &doseq
               entry $ map-entries $ :headers response
               let
@@ -699,7 +699,7 @@
             -> Unit
             :features :js-ffi
         'empty-headers $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn empty-headers () (&js-object)
+          :code $ quote $ defn empty-headers () (calcit.js/&js-object)
           :examples $ []
           :schema $ quote $ Fn (-> JsObject) (:features :js-ffi)
         'key->str $ %{} 'CodeEntry (:doc |)
