@@ -33,7 +33,7 @@ const options = calcit._PCT__$o__$o_(
 const server = create_server_$x_(
   (request) => {
     requests.push(request);
-    if (calcit._$n_struct_$o_get(request, calcit.to_tag("url")) === "/promise") {
+    if (request.url === "/promise") {
       return Promise.resolve(calcit._$n__$M_(tags.code, 202, tags.body, "async-ok"));
     }
     return calcit._$n__$M_(tags.code, 200, tags.body, "skir-ok");
@@ -44,8 +44,8 @@ const server = create_server_$x_(
 try {
   await waitForListening(server);
 
-  assert.equal(calcit._$n_struct_$o_get(startedOptions, tags.port), 0);
-  assert.equal(calcit._$n_struct_$o_get(startedOptions, tags.host), "127.0.0.1");
+  assert.equal(startedOptions.port, 0);
+  assert.equal(startedOptions.host, "127.0.0.1");
   const response = await fetch(`http://127.0.0.1:${server.address().port}/smoke`, {
     signal: AbortSignal.timeout(5000),
   });
@@ -59,7 +59,7 @@ try {
     assert.equal(result.status, 200);
     assert.equal(await result.text(), "skir-ok");
   }
-  const queryAt = (index) => calcit._$n_struct_$o_get(requests[index], tags.query);
+  const queryAt = (index) => requests[index].query;
   assert.deepEqual(
     calcit.get(queryAt(0), "a"),
     calcit._PCT__$o__$o_(calcit.Option, tags.none),
@@ -73,13 +73,13 @@ try {
   const asyncResponse = await fetch(`${origin}/promise`, { signal: AbortSignal.timeout(5000) });
   assert.equal(asyncResponse.status, 202);
   assert.equal(await asyncResponse.text(), "async-ok");
-  const renderDemo = (path) => render_$x_(calcit.assoc(requests[0], calcit.to_tag("url"), path), null);
-  assert.equal(calcit._$n_struct_$o_get(renderDemo("/json"), tags.code), 200);
+  const renderDemo = (path) => render_$x_(Object.freeze({ ...requests[0], url: path }), null);
+  assert.equal(renderDemo("/json").code, 200);
   for (const path of ["/", "/missing", "/home/tail"]) {
-    assert.equal(calcit._$n_struct_$o_get(renderDemo(path), tags.code), 404);
+    assert.equal(renderDemo(path).code, 404);
   }
   assert.equal(
-    calcit.option_$o_unwrap(calcit._$n_struct_$o_get(renderDemo("/home/tail"), tags.body)),
+    calcit.option_$o_unwrap(renderDemo("/home/tail").body),
     "404 page for ([] (%:: _ :home) (%:: _ :404 ([] |tail)))",
   );
   console.log("skir HTTP JS behavior passed");
@@ -105,7 +105,7 @@ const typedOptions = struct(
   (options) => { typedStartedOptions = options; },
 );
 const typedServer = create_typed_server_$x_((request, response) => {
-  switch (calcit._$n_struct_$o_get(request, typedTags.path)) {
+  switch (request.path) {
     case "/html":
       return render_$x_(request, response);
     case "/later":
