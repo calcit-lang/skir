@@ -49,7 +49,8 @@
                       , schema/ResponseAction
                     :json $ assert-type
                       let
-                          body $ js/JSON.stringify $ js-object (:status :ok) (:message |good)
+                          body $ js-ffi.contract/expect-string |JSON.stringify $ js/JSON.stringify
+                            js-object (:status :ok) (:message |good)
                         schema/Response :code 200 :message None :headers
                           {} $ :Content-Type :application/json
                           , :body $ Some body
@@ -188,10 +189,14 @@
                           (:some kind)
                             match kind
                               |application/edn $ raise "|Does not handle EDN"
-                              |application/cirru-edn $ parse-cirru-edn text
-                              |application/json $ js/JSON.parse text
-                              _ text
-                          (:none) text
+                              |application/cirru-edn $ match (edn:parse text)
+                                (:ok value) (assert-type value skir.schema/BodyValue)
+                                (:err message) (raise message)
+                              |application/json $ match (json:parse text)
+                                (:ok value) (assert-type value skir.schema/BodyValue)
+                                (:err message) (raise message)
+                              _ $ assert-type text skir.schema/BodyValue
+                          (:none) (assert-type text skir.schema/BodyValue)
           :examples $ []
           :schema $ quote $ Fn String (Map Tag V)
             Fn skir.schema/Response $ -> Unit
@@ -295,20 +300,23 @@
                   (:ok tag) (to-lispy-string tag)
                   (:err _)
                     match
-                      try-decode-map-as body $ List Dynamic
+                      try-decode-map-as body $ List EdnValue
                       (:ok items) (format-cirru-edn items)
                       (:err _)
                         match
-                          try-decode-map-as body $ Map Dynamic Dynamic
+                          try-decode-map-as body $ Map EdnValue EdnValue
                           (:ok pairs) (format-cirru-edn pairs)
-                          (:err _) (js/JSON.stringify body)
+                          (:err _)
+                            let
+                                raw $ js/JSON.stringify body
+                              if (js-nullish? raw) | $ js-ffi.contract/expect-string |JSON.stringify raw
             , &unit
           :examples $ []
           :schema $ quote $ Fn node/NodeServerResponseHost Body (-> Unit) (:generics Body) (:features :js-ffi)
         'handle-request! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn handle-request! (req res handler)
-            try
-              let
+            match
+              try-js $ let
                   edn-req $ req->edn req
                   response $ handler edn-req res
                 match
@@ -333,7 +341,8 @@
                           if (= tag :effect) &unit $ do (println |Response: response) (raise "|Unknown response!")
                         (:err _)
                           do (println |Response: response) (raise "|Unknown response!")
-              fn (err) (write-server-error! res err)
+              (:ok _) &unit
+              (:err err) (write-server-error! res err)
           :examples $ []
           :schema $ quote $ Fn node/NodeRequestHost node/NodeServerResponseHost
             Fn skir.schema/Request node/NodeServerResponseHost (-> R) (:features :io :js-ffi :state)
@@ -397,18 +406,21 @@
           :code $ quote $ defn reset-typed-req-handler! (handler)
             reset! *req-handler $ Some $ fn (req res)
               hint-fn $ Fn node/NodeRequestHost node/NodeServerResponseHost (-> Unit) (:features :io :state :js-ffi)
-              try
-                let
+              match
+                try-js $ let
                     action $ handler (req->edn req) res
                   match action
                     (skir.schema/Response response) (write-typed-response! res response)
                     (skir.schema/DeferredResponse deferred)
                         :start deferred
                         fn (response)
-                          try (write-typed-response! res response)
-                            fn (err) (write-server-error! res err)
+                          match
+                            try-js $ write-typed-response! res response
+                            (:ok _) &unit
+                            (:err err) (write-server-error! res err)
                     (skir.schema/ResponseEffect effect) &unit
-                fn (err) (write-server-error! res err)
+                (:ok _) &unit
+                (:err err) (write-server-error! res err)
             , &unit
           :examples $ []
           :schema $ quote $ Fn
@@ -434,7 +446,7 @@
           :code $ quote $ defn write-response! (res edn-res)
             let
                 edn-res $ match
-                  try-decode-map-as edn-res $ Map Dynamic Dynamic
+                  try-decode-map-as edn-res $ Map Tag skir.schema/LegacyResponseValue
                   (:ok value) value
                   (:err _) (raise "|expects response map")
               calcit.js/js-set res :status-code $ match (get edn-res :code)
@@ -450,17 +462,17 @@
                     (:err _) |OK
                 (:none) |OK
               &doseq
-                pair $ match (get edn-res :headers)
+                entry $ map-entries $ match (get edn-res :headers)
                   (:some response-headers)
                     match
-                      try-decode-map-as response-headers $ Map Dynamic Dynamic
+                      try-decode-map-as response-headers $ Map skir.schema/HeaderName skir.schema/HeaderValue
                       (:ok headers) headers
                       (:err _) ({})
                   (:none) ({})
-                let[] (key value)
-                  decode-map-as pair $ List Dynamic
-                  res .set-header! (key->str key) (key->str value)
-              end-response-body! res $ .unwrap-or (get edn-res :body) |
+                res .set-header! (key->str entry.:key) (key->str entry.:value)
+              match (get edn-res :body)
+                (:some body) (end-response-body! res body)
+                (:none) (end-response-body! res |)
               , &unit
           :examples $ []
           :schema $ quote $ Fn node/NodeServerResponseHost Input (-> Unit) (:generics Input) (:features :js-ffi)
@@ -592,6 +604,10 @@
         :code $ quote $ ns skir.router
     'skir.schema $ %{} 'FileEntry
       :defs $ {}
+        'BodyValue $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defunion BodyValue String Tag EdnValue JsonValue
+          :examples $ []
+          :schema $ quote UnionDef
         'DeferredResponse $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defstruct DeferredResponse
             :start $ Fn
@@ -608,6 +624,10 @@
           :code $ quote $ defunion HeaderValue skir.schema/HeaderName Number Bool
           :examples $ []
           :schema $ quote UnionDef
+        'LegacyResponseValue $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defunion LegacyResponseValue String Number Bool Tag EdnValue JsonValue (Map skir.schema/HeaderName skir.schema/HeaderValue)
+          :examples $ []
+          :schema $ quote UnionDef
         'QueryValue $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defunion QueryValue String (List String)
           :examples $ []
@@ -616,7 +636,7 @@
           :code $ quote $ defstruct Request (:method Tag) (:url String) (:path String) (:querystring String)
             :query $ Map String skir.schema/QueryValue
             :headers JsObject
-            :body $ Option Dynamic
+            :body $ Option skir.schema/BodyValue
             :original-request $ Option js-ffi.node/NodeRequestHost
           :examples $ []
           :schema $ quote StructDef
@@ -636,7 +656,7 @@
           :code $ quote $ defstruct Response (:code Number)
             :message $ Option String
             :headers $ Map skir.schema/HeaderName skir.schema/HeaderValue
-            :body $ Option Dynamic
+            :body $ Option skir.schema/BodyValue
           :examples $ []
           :schema $ quote StructDef
           :tests $ [] $ %{} 'TestEntry (:name |typed-number-and-bool-headers)

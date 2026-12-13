@@ -8,20 +8,20 @@ import { query_params__GT_map } from "../js-out/skir.core.mjs";
 const tags = calcit.init_tags(["data", "id", "matches?", "message"]);
 
 const matched = match_path("/users/42", "users/:id");
-assert.equal(calcit._$n_struct_$o_get(matched, tags["matches?"]), true);
+assert.equal(matched["matches?"], true);
 assert.equal(
   calcit.option_$o_unwrap(
-    calcit.get(calcit._$n_struct_$o_get(matched, tags.data), tags.id),
+    calcit.get(matched.data, tags.id),
   ),
   "42",
 );
 
 const mismatched = match_path("/users", "posts");
-assert.equal(calcit._$n_struct_$o_get(mismatched, tags["matches?"]), false);
+assert.equal(mismatched["matches?"], false);
 assert.deepEqual(
   calcit.listToArray(
     calcit.option_$o_unwrap(
-      calcit._$n_struct_$o_get(mismatched, tags.message),
+      mismatched.message,
     ),
   ),
   ["users", "posts"],
