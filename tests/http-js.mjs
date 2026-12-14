@@ -80,7 +80,7 @@ try {
   }
   assert.equal(
     calcit.option_$o_unwrap(renderDemo("/home/tail").body),
-    "404 page for ([] (%:: _ :home) (%:: _ :404 ([] |tail)))",
+    "404 page for ([] (%:: 'RouteTuple :0 :home) (%:: 'RouteTuple :404 ([] |tail)))",
   );
   console.log("skir HTTP JS behavior passed");
 } finally {

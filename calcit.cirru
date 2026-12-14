@@ -100,7 +100,7 @@
                           match step
                             (:matched matched)
                               list-to-tuple (:name matched) (:params matched)
-                            (:unmatched paths) (:: :404 paths)
+                            (:unmatched paths) (respo-router.schema/RouteTuple :404 paths)
                       , schema/ResponseAction
                 (:unmatched paths)
                   assert-type
