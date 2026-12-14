@@ -216,11 +216,14 @@
           :require $ js-ffi.node :as node
     'skir.core $ %{} 'FileEntry
       :defs $ {}
-        '*req-handler $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defref *req-handler None
+        'ReqHandlerSlotHost $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ deftrait ReqHandlerSlotHost
+            :handler $ JsNullish $ Fn js-ffi.node/NodeRequestHost js-ffi.node/NodeServerResponseHost (-> Unit) (:features :io :js-ffi :state)
           :examples $ []
-          :schema $ quote $ Ref
-            Option $ Fn node/NodeRequestHost node/NodeServerResponseHost (-> Unit) (:features :io :js-ffi :state)
+          :ffi $ {} (:backend :js) (:kind :external-object) (:target :node)
+            :names $ {} $ :handler |__skir_req_handler__
+            :writable $ #{} :handler
+          :schema $ quote Trait
         'create-server! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn create-server! (handler user-options) (reset-req-handler! handler)
             let
@@ -390,9 +393,24 @@
                   , :querystring querystring :query query-data :headers (.-headers req) :body None :original-request $ Some req
           :examples $ []
           :schema $ quote $ Fn node/NodeRequestHost (-> skir.schema/Request) (:features :js-ffi)
+        'req-handler-slot $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn req-handler-slot ()
+            let
+                g js/globalThis
+              if (js-present? g)
+                match (try-js-cast g 'skir.core/ReqHandlerSlotHost)
+                  (:some slot) slot
+                  (:none)
+                    let
+                        slot-key |__skir_req_handler__
+                      calcit.js/js-set g slot-key js/undefined
+                      js-cast g 'skir.core/ReqHandlerSlotHost
+                raise "|globalThis unavailable"
+          :examples $ []
+          :schema $ quote $ Fn (-> ReqHandlerSlotHost) (:features :js-ffi)
         'reset-req-handler! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn reset-req-handler! (handler)
-            reset! *req-handler $ Some $ fn (req res)
+            calcit.js/js-set (req-handler-slot) :handler $ fn (req res)
               hint-fn $ Fn node/NodeRequestHost node/NodeServerResponseHost (-> Unit) (:features :io :state :js-ffi)
               handle-request! req res handler
             , &unit
@@ -404,7 +422,7 @@
             :features :io :js-ffi :state
         'reset-typed-req-handler! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn reset-typed-req-handler! (handler)
-            reset! *req-handler $ Some $ fn (req res)
+            calcit.js/js-set (req-handler-slot) :handler $ fn (req res)
               hint-fn $ Fn node/NodeRequestHost node/NodeServerResponseHost (-> Unit) (:features :io :state :js-ffi)
               match
                 try-js $ let
@@ -431,7 +449,8 @@
           :code $ quote $ defn start-server! (options)
             let
                 raw-server $ node/http-create-server $ fn (req res)
-                  match @*req-handler
+                  match
+                    js-nullish->option $ .-handler $ req-handler-slot
                     (:some active-handler) (active-handler req res)
                     (:none)
                       write-response! res $ {} (:code 503) (:body |No-request-handler)
