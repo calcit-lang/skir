@@ -18,7 +18,7 @@
         'main! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn main! ()
             skir/create-typed-server! render! $ .assoc skir/default-options :after-start $ fn (options)
-              hint-fn $ Fn schema/ServerOptions $ -> Unit
+              fn-type $ Fn schema/ServerOptions $ -> Unit
               println |options options
               , &unit
             , &unit
@@ -81,9 +81,7 @@
                       schema/DeferredResponse :start $ fn (send!)
                         match (:original-request req)
                           (:some raw-request)
-                            collect-body-str raw-request $ Some $ fn (body)
-                              hint-fn $ Fn String $ -> Unit
-                              println |BODY: body
+                            collect-body-str raw-request $ Some $ fn (body) (println |BODY: body)
                               send! $ schema/Response :code 200 :message None :headers ({}) :body $ Some :body
                               , &unit
                           (:none)
@@ -266,14 +264,14 @@
             :code $ quote $ let
                 *seen $ ref 0
                 handler $ fn (req res)
-                  hint-fn $ Fn skir.schema/Request node/NodeServerResponseHost
+                  fn-type $ Fn skir.schema/Request node/NodeServerResponseHost
                     -> $ Map Tag Number
                     :features :io :state
                   swap! *seen inc
                   println |handled
                   {} $ :code 200
                 register $ fn ()
-                  hint-fn $ Fn (-> node/NodeServerHost) (:features :io :state :js-ffi)
+                  fn-type $ Fn (-> node/NodeServerHost) (:features :io :state :js-ffi)
                   reset-req-handler! handler
                   create-server! handler None
               assert= true $ fn? register
@@ -288,7 +286,6 @@
           :code $ quote $ def default-options
             skir.schema/ServerOptions :port 4000 :after-start
               fn (options)
-                hint-fn $ Fn skir.schema/ServerOptions $ -> Unit
                 println $ str "|Server listening on " $ :port options
                 , &unit
               , :host |0.0.0.0
@@ -358,7 +355,7 @@
             let
                 result $ ref $ assert-type ({}) (Map String skir.schema/QueryValue)
               value .for-each! $ fn (item key _parent)
-                hint-fn $ Fn String String shared/UrlSearchParamsHost $ -> Unit
+                fn-type $ Fn String String shared/UrlSearchParamsHost $ -> Unit
                 swap! result assoc key $ assert-type
                   match
                     get (deref result) key
@@ -411,7 +408,7 @@
         'reset-req-handler! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn reset-req-handler! (handler)
             calcit.js/js-set (req-handler-slot) :handler $ fn (req res)
-              hint-fn $ Fn node/NodeRequestHost node/NodeServerResponseHost (-> Unit) (:features :io :state :js-ffi)
+              fn-type $ Fn node/NodeRequestHost node/NodeServerResponseHost (-> Unit) (:features :io :state :js-ffi)
               handle-request! req res handler
             , &unit
           :examples $ []
@@ -423,7 +420,7 @@
         'reset-typed-req-handler! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn reset-typed-req-handler! (handler)
             calcit.js/js-set (req-handler-slot) :handler $ fn (req res)
-              hint-fn $ Fn node/NodeRequestHost node/NodeServerResponseHost (-> Unit) (:features :io :state :js-ffi)
+              fn-type $ Fn node/NodeRequestHost node/NodeServerResponseHost (-> Unit) (:features :io :state :js-ffi)
               match
                 try-js $ let
                     action $ handler (req->edn req) res
@@ -558,7 +555,7 @@
           :code $ quote $ defn expand-rule (rule-string)
             .map (split rule-string |/)
               fn (part)
-                hint-fn $ Fn String $ -> RoutePart
+                fn-type $ Fn String $ -> RoutePart
                 if (starts-with? part |:)
                   RoutePart :parameter $ to-tag $ .slice part 1
                   RoutePart :literal part
@@ -599,7 +596,6 @@
             let
                 segments $ .filter (split real-path |/)
                   fn (segment)
-                    hint-fn $ Fn String $ -> Bool
                     not $ blank? segment
                 initial $ MatchResult :matches? false :contains? false :rest None :data ({}) :result None :message None
               match-chunks initial segments $ expand-rule rule-path
@@ -662,7 +658,7 @@
           :tests $ [] $ %{} 'TestEntry (:name |typed-query-union-handler)
             :code $ quote $ let
                 read-values $ fn (req)
-                  hint-fn $ Fn Request $ -> (List String)
+                  fn-type $ Fn Request $ -> (List String)
                   match
                     get (:query req) |a
                     (:some value)
