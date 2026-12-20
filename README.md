@@ -37,7 +37,7 @@ HTTP 解码保留缺失参数、空字符串和重复参数的顺序。响应头
 ```cirru.no-run
 skir.core/create-typed-server!
   fn (request response)
-    hint-fn $ Fn skir.schema/Request js-ffi.node/NodeServerResponseHost $ -> skir.schema/ResponseAction
+    fn-type $ Fn skir.schema/Request js-ffi.node/NodeServerResponseHost $ -> skir.schema/ResponseAction
     struct-with skir.schema/response $ :body $ Option :some (:path request)
   struct-with skir.core/default-options $ :host |127.0.0.1
 ```
@@ -51,7 +51,7 @@ ns demo $ :require (skir.core :as skir) (skir.schema :as schema)
 
 let
     on-request! $ fn (req-edn res)
-      hint-fn $ Fn skir.schema/Request js-ffi.node/NodeServerResponseHost $ -> Dynamic
+      fn-type $ Fn skir.schema/Request js-ffi.node/NodeServerResponseHost $ -> Dynamic
       {} (:code 200) (:message |OK)
         :headers $ {} $ :Content-Type |application/cirru-edn
         :body $ {} $ :message "|Hello World!"
