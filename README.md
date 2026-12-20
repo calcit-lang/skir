@@ -75,6 +75,12 @@ cond
   true $ do (println |Response: response) (raise "|Unrecognized response!")
 ```
 
+### 客户端（`skir.client`）
+
+- `skir.client/request!`：基于 `js-ffi.shared/fetch-request` 的异步类型化客户端入口，接受 `url`、`HttpMethod`（`:get` / `:post` / `:put` / `:patch` / `:delete` / `:head` / `:options`）、`Map HeaderName HeaderValue` 与 `Option BodyValue`，返回 `Result Response JsError`。连接失败（如 `ECONNREFUSED`）与 JSON/Cirru EDN 解析失败均通过 `Result :err` 返回，不会因未处理异常终止进程。
+- `skir.client/get!` 与 `skir.client/fetch!`：保留旧版基于 `js-ffi.node/http-get!` 的回调入口；`get!` 的 `options` 参数当前被忽略，且返回的请求句柄不注册 `'error'` 监听。需要自定义 method、请求头或错误结果时请使用 `skir.client/request!`。
+- `skir.client/post!`、`skir.client/put!`、`skir.client/delete!`：旧版占位入口不再静默返回 `&unit`，调用时会明确抛出不支持错误并提示改用 `skir.client/request!`。
+
 ### Development
 
 使用 Node 24、Yarn 4.18.0 和 Calcit 0.58.2：

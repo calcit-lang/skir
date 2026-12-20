@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
+import http from "node:http";
 
 import { render_$x_ } from "../js-out/skir.app.main.mjs";
 import * as calcit from "../js-out/calcit.core.mjs";
+import { delete_$x_, post_$x_, put_$x_, request_$x_ } from "../js-out/skir.client.mjs";
 import { create_server_$x_, create_typed_server_$x_, reset_typed_req_handler_$x_ } from "../js-out/skir.core.mjs";
 import { DeferredResponse, Response, ResponseEffect, ServerOptions } from "../js-out/skir.schema.mjs";
+import { HttpMethod } from "../js-out/js-ffi.shared.mjs";
 
 const tags = calcit.init_tags(["port", "host", "after-start", "code", "body", "some", "none", "query"]);
 let startedOptions;
@@ -169,3 +172,114 @@ try {
     typedServer.close((error) => (error ? reject(error) : resolve()));
   });
 }
+
+// Client request! and unsupported legacy stubs (skir#37, skir#67)
+const clientTags = calcit.init_tags(["get", "post", "put", "delete", "ok", "err", "object", "string", "number"]);
+const httpMethod = (tag) => calcit._PCT__$o__$o_(HttpMethod, tag);
+const received = [];
+const clientTestServer = http.createServer((req, res) => {
+  let rawBody = "";
+  req.setEncoding("utf8");
+  req.on("data", (chunk) => {
+    rawBody += chunk;
+  });
+  req.on("end", () => {
+    received.push({
+      method: req.method,
+      url: req.url,
+      header: req.headers["x-client-test"],
+      body: rawBody,
+    });
+    if (req.url === "/json") {
+      res.writeHead(200, { "content-type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ method: req.method, echoed: rawBody }));
+    } else if (req.url === "/edn") {
+      res.writeHead(200, { "content-type": "application/cirru-edn" });
+      res.end("{} (:ok true)");
+    } else if (req.url === "/bad-json") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end("{not-valid-json");
+    } else {
+      res.writeHead(201, { "content-type": "text/plain; charset=utf-8" });
+      res.end(`${req.method}:${rawBody}`);
+    }
+  });
+});
+
+let closedPort;
+try {
+  await new Promise((resolve, reject) => {
+    clientTestServer.once("error", reject);
+    clientTestServer.listen(0, "127.0.0.1", resolve);
+  });
+  closedPort = clientTestServer.address().port;
+  const origin = `http://127.0.0.1:${closedPort}`;
+
+  const getRes = await request_$x_(`${origin}/json`, httpMethod(clientTags.get), map("x-client-test", "get-hdr"), none);
+  assert.equal(getRes.tag, "ok");
+  const getResp = getRes.fields[0];
+  assert.equal(getResp.code, 200);
+  const getBody = calcit.option_$o_unwrap(getResp.body);
+  assert.equal(getBody.tag, "object");
+
+  const postPayload = calcit._PCT__$o__$o_(
+    calcit.JsonValue,
+    clientTags.object,
+    map("ping", calcit._PCT__$o__$o_(calcit.JsonValue, clientTags.number, 42)),
+  );
+  const postRes = await request_$x_(
+    `${origin}/echo`,
+    httpMethod(clientTags.post),
+    map("x-client-test", "post-hdr"),
+    some(postPayload),
+  );
+  assert.equal(postRes.tag, "ok");
+  assert.equal(postRes.fields[0].code, 201);
+  assert.equal(calcit.option_$o_unwrap(postRes.fields[0].body), 'POST:{"ping":42}');
+
+  const putRes = await request_$x_(
+    `${origin}/edn`,
+    httpMethod(clientTags.put),
+    map("x-client-test", "put-hdr"),
+    some("put-body"),
+  );
+  assert.equal(putRes.tag, "ok");
+  assert.equal(calcit.option_$o_unwrap(putRes.fields[0].body).tag, "map");
+
+  const delRes = await request_$x_(
+    `${origin}/echo`,
+    httpMethod(clientTags.delete),
+    map("x-client-test", "del-hdr"),
+    none,
+  );
+  assert.equal(delRes.tag, "ok");
+  assert.equal(calcit.option_$o_unwrap(delRes.fields[0].body), "DELETE:");
+
+  const badJsonRes = await request_$x_(`${origin}/bad-json`, httpMethod(clientTags.get), map(), none);
+  assert.equal(badJsonRes.tag, "err");
+
+  assert.deepEqual(
+    received.map((r) => [r.method, r.header, r.body]),
+    [
+      ["GET", "get-hdr", ""],
+      ["POST", "post-hdr", '{"ping":42}'],
+      ["PUT", "put-hdr", "put-body"],
+      ["DELETE", "del-hdr", ""],
+      ["GET", undefined, ""],
+    ],
+  );
+} finally {
+  await new Promise((resolve, reject) => {
+    clientTestServer.close((error) => (error ? reject(error) : resolve()));
+  });
+}
+
+// Connection failure (ECONNREFUSED) returns Result :err instead of crashing Node
+const refusedRes = await request_$x_(`http://127.0.0.1:${closedPort}/`, httpMethod(clientTags.get), map(), none);
+assert.equal(refusedRes.tag, "err");
+
+// Legacy unimplemented stubs fail explicitly instead of silently returning Unit
+assert.throws(() => post_$x_("http://127.0.0.1/", "body", map(), () => {}), /not supported/);
+assert.throws(() => put_$x_("http://127.0.0.1/", "body", map(), () => {}), /not supported/);
+assert.throws(() => delete_$x_("http://127.0.0.1/", map(), () => {}), /not supported/);
+console.log("skir client request! (GET/POST/PUT/DELETE, headers, body, ECONNREFUSED) and stub errors passed");

@@ -160,10 +160,62 @@
             Fn String $ -> Unit
             -> Unit
             :features :js-ffi
-        'delete! $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn delete! (url options cb) &unit
+        'decode-body $ %{} 'CodeEntry
+          :doc "|Decode an HTTP response body string into BodyValue according to content-type (ignoring charset parameters)."
+          :code $ quote $ defn decode-body (content-type text)
+            match content-type
+              (:some raw-kind)
+                let
+                    media-type $ trim $ .unwrap-or
+                      nth (split raw-kind |;) 0
+                      , |
+                  match media-type
+                    |application/edn $ Result :err "|Does not handle EDN"
+                    |application/cirru-edn $ match (edn:parse text)
+                      (:ok value)
+                        Result :ok $ assert-type value skir.schema/BodyValue
+                      (:err message) (Result :err message)
+                    |application/json $ match (json:parse text)
+                      (:ok value)
+                        Result :ok $ assert-type value skir.schema/BodyValue
+                      (:err message) (Result :err message)
+                    _ $ Result :ok $ assert-type text skir.schema/BodyValue
+              (:none)
+                Result :ok $ assert-type text skir.schema/BodyValue
+          :examples $ []
+          :schema $ quote $ Fn (Option String) String
+            -> $ Result skir.schema/BodyValue String
+          :tests $ [] $ %{} 'TestEntry (:name |decodes-content-types)
+            :code $ quote $ do
+              assert= (decode-body None |plain) (Result :ok |plain)
+              assert=
+                decode-body (Some "|text/plain; charset=utf-8") |hi
+                Result :ok |hi
+              assert=
+                decode-body (Some "|application/json; charset=utf-8") "|{\"a\":1}"
+                Result :ok $ JsonValue :object $ {}
+                  |a $ JsonValue :number 1
+              assert=
+                decode-body (Some |application/cirru-edn) "|{} (:a 1)"
+                Result :ok $ EdnValue :map $ {}
+                    EdnValue :tag |a
+                    EdnValue :number 1
+              match
+                decode-body (Some |application/json) |{bad
+                (:err _) &unit
+                (:ok _) (raise "|expected json parse error")
+              match
+                decode-body (Some |application/edn) "|{:a 1}"
+                (:err msg) (assert= msg "|Does not handle EDN")
+                (:ok _) (raise "|expected edn rejection")
+        'delete! $ %{} 'CodeEntry
+          :doc "|Unsupported legacy placeholder that raises an explicit error. Use skir.client/request! with HttpMethod :delete instead."
+          :code $ quote $ defn delete! (url options cb)
+            raise "|skir.client/delete! is not supported; use skir.client/request! with HttpMethod :delete"
           :examples $ []
           :schema $ quote $ Fn String Options Callback (-> Unit) (:generics Options Callback)
+          :tests $ [] $ %{} 'TestEntry (:expect-trap "|not supported") (:name |raises-unsupported)
+            :code $ quote $ delete! |http://127.0.0.1/ ({}) &unit
         'fetch! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn fetch! (url cb)
             get! url ({}) cb
@@ -171,7 +223,8 @@
           :schema $ quote $ Fn String
             Fn skir.schema/Response $ -> Unit
             -> JsObject
-        'get! $ %{} 'CodeEntry (:doc |)
+        'get! $ %{} 'CodeEntry
+          :doc "|Legacy HTTP GET helper backed by js-ffi.node/http-get!. The options argument is currently ignored and the returned request handle has no error listener (so ECONNREFUSED terminates Node unless handled). Prefer skir.client/request! for headers, methods, and Result-based error handling."
           :code $ quote $ defn get! (url options cb)
             node/http-get! url $ fn (res)
               node/response-body-text res $ fn (text)
@@ -201,17 +254,86 @@
             -> JsObject
             :generics V
             :features :js-ffi
-        'post! $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn post! (url data options cb) &unit
+        'post! $ %{} 'CodeEntry
+          :doc "|Unsupported legacy placeholder that raises an explicit error. Use skir.client/request! with HttpMethod :post instead."
+          :code $ quote $ defn post! (url data options cb)
+            raise "|skir.client/post! is not supported; use skir.client/request! with HttpMethod :post"
           :examples $ []
           :schema $ quote $ Fn String Body Options Callback (-> Unit) (:generics Body Options Callback)
-        'put! $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn put! (url data options cb) &unit
+          :tests $ [] $ %{} 'TestEntry (:expect-trap "|not supported") (:name |raises-unsupported)
+            :code $ quote $ post! |http://127.0.0.1/ |body ({}) &unit
+        'put! $ %{} 'CodeEntry
+          :doc "|Unsupported legacy placeholder that raises an explicit error. Use skir.client/request! with HttpMethod :put instead."
+          :code $ quote $ defn put! (url data options cb)
+            raise "|skir.client/put! is not supported; use skir.client/request! with HttpMethod :put"
           :examples $ []
           :schema $ quote $ Fn String Body Options Callback (-> Unit) (:generics Body Options Callback)
+          :tests $ [] $ %{} 'TestEntry (:expect-trap "|not supported") (:name |raises-unsupported)
+            :code $ quote $ put! |http://127.0.0.1/ |body ({}) &unit
+        'request! $ %{} 'CodeEntry
+          :doc "|Send a typed HTTP request via js-ffi.shared/fetch-request with HttpMethod, headers, and optional BodyValue. Returns Result<Response, JsError> so connection failures (such as ECONNREFUSED) and decode errors are returned instead of crashing the process."
+          :code $ quote $ defn request! (url method headers body)
+            fn-type $ Fn String shared/HttpMethod (Map skir.schema/HeaderName skir.schema/HeaderValue) (Option skir.schema/BodyValue)
+              -> $ Result skir.schema/Response shared/JsError
+              :features :js-ffi
+              :async
+            let
+                host-headers $ shared/headers-create
+                serialized-body $ match body
+                  (:some value)
+                    Some $ serialize-body value
+                  (:none) None
+              &doseq
+                entry $ map-entries headers
+                shared/headers-set! host-headers (key->str entry.:key) (key->str entry.:value)
+              match
+                calcit.js/js-await $ shared/fetch-request url method host-headers serialized-body
+                (:err err) (Result :err err)
+                (:ok resp)
+                  match
+                    calcit.js/js-await $ shared/response-text resp
+                    (:err err) (Result :err err)
+                    (:ok text)
+                      let
+                          content-type $ shared/headers-get (.-headers resp) |content-type
+                        match (decode-body content-type text)
+                          (:err message)
+                            Result :err $ shared/JsError :kind (shared/JsErrorKind :unknown |DecodeError) :name |DecodeError :message message :stack None
+                          (:ok parsed-body)
+                            let
+                                msg $ if
+                                  = (.-status-text resp) |
+                                  , None $ Some (.-status-text resp)
+                              Result :ok $ skir.schema/Response :code (.-status resp) :message msg :headers ({}) :body $ Some parsed-body
+          :examples $ []
+          :schema $ quote $ Fn String shared/HttpMethod (Map skir.schema/HeaderName skir.schema/HeaderValue) (Option skir.schema/BodyValue)
+            -> $ Result skir.schema/Response shared/JsError
+            :features :js-ffi
+        'serialize-body $ %{} 'CodeEntry
+          :doc "|Serialize a typed BodyValue into a UTF-8 request body string."
+          :code $ quote $ defn serialize-body (body)
+            match body
+              (String text) text
+              (Tag tag) (to-lispy-string tag)
+              (EdnValue value) (edn:format value)
+              (JsonValue value) (json:stringify value)
+          :examples $ []
+          :schema $ quote $ Fn skir.schema/BodyValue (-> String)
+          :tests $ [] $ %{} 'TestEntry (:name |serializes-body-variants)
+            :code $ quote $ do
+              assert= (serialize-body |hello) |hello
+              assert= (serialize-body :ok) |:ok
+              assert=
+                serialize-body $ EdnValue :bool false
+                , "|do false"
+              assert=
+                serialize-body $ JsonValue :object $ {}
+                  |k $ JsonValue :number 1
+                , "|{\"k\":1}"
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns skir.client
-          :require $ js-ffi.node :as node
+          :require (js-ffi.node :as node) (js-ffi.shared :as shared)
+            skir.util :refer $ key->str
     'skir.core $ %{} 'FileEntry
       :defs $ {}
         'ReqHandlerSlotHost $ %{} 'CodeEntry (:doc |)
