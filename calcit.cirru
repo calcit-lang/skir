@@ -9,26 +9,22 @@
       :mode :js
       :reload-fn 'skir.app.main/reload!
       :target :node
-      :feature-policy $ {}
       :modules $ [] |respo-router.calcit/ |js-ffi/
-      :type-slots $ {}
   :files $ {}
     'skir.app.main $ %{} 'FileEntry
       :defs $ {}
-        'main! $ %{} 'CodeEntry (:doc |)
+        'main! $ %{} 'CodeEntry
           :code $ quote $ defn main! ()
             skir/create-typed-server! render! $ .assoc skir/default-options :after-start $ fn (options)
               fn-type $ Fn schema/ServerOptions $ -> Unit
               println |options options
               , &unit
             , &unit
-          :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :state)
-        'reload! $ %{} 'CodeEntry (:doc |)
+        'reload! $ %{} 'CodeEntry
           :code $ quote $ defn reload! () (clear!) (println |Reload!) (run-task!)
-          :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io)
-        'render! $ %{} 'CodeEntry (:doc |)
+        'render! $ %{} 'CodeEntry
           :code $ quote $ defn render! (req _res)
             ; println |Requests: $ to-lispy-string req
             ; println |Url: (:url req) (:path req) (:querystring req) (:query req)
@@ -104,9 +100,8 @@
                   assert-type
                     schema/Response :code 404 :message (Some "|No matched route") :headers ({}) :body $ Some $ str paths
                     , schema/ResponseAction
-          :examples $ []
           :schema $ quote $ Fn schema/Request js-ffi.node/NodeServerResponseHost (-> schema/ResponseAction) (:features :io :js-ffi)
-        'router-rules $ %{} 'CodeEntry (:doc |)
+        'router-rules $ %{} 'CodeEntry
           :code $ quote $ def router-rules
             []
               respo-router.schema/RouteRule :name :home :pattern $ [] |home
@@ -119,13 +114,11 @@
               respo-router.schema/RouteRule :name :error :pattern $ [] |error
               respo-router.schema/RouteRule :name :effect :pattern $ [] |effect
               respo-router.schema/RouteRule :name :throw-error :pattern $ [] |throw-error
-          :examples $ []
           :schema $ quote $ List respo-router.schema/RouteRule
-        'run-task! $ %{} 'CodeEntry (:doc |)
+        'run-task! $ %{} 'CodeEntry
           :code $ quote $ defn run-task! () (try-request!)
-          :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io)
-        'try-request! $ %{} 'CodeEntry (:doc |)
+        'try-request! $ %{} 'CodeEntry
           :code $ quote $ defn try-request! ()
             fetch! |http://localhost:4000 $ fn (response) (println)
               println |Response: $ to-lispy-string response
@@ -140,22 +133,19 @@
               println |Response: $ to-lispy-string response
               , &unit
             , &unit
-          :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io)
-      :ns $ %{} 'NsEntry (:doc |)
-        :code $ quote $ ns skir.app.main
-          :require (skir.core :as skir) (skir.schema :as schema) (js-ffi.shared :as shared)
-            skir.client :refer $ fetch!
-            skir.util :refer $ clear! delay! collect-body-str promise-create
-            respo-router.parser :refer $ parse-address-typed list-to-tuple
-            |fs :as fs
-            |path :as path
-            skir.router :as router
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns skir.app.main $ :require (skir.core :as skir) (skir.schema :as schema) (js-ffi.shared :as shared)
+          skir.client :refer $ fetch!
+          skir.util :refer $ clear! delay! collect-body-str promise-create
+          respo-router.parser :refer $ parse-address-typed list-to-tuple
+          |fs :as fs
+          |path :as path
+          skir.router :as router
     'skir.client $ %{} 'FileEntry
       :defs $ {}
-        'collect-response-data! $ %{} 'CodeEntry (:doc |)
+        'collect-response-data! $ %{} 'CodeEntry
           :code $ quote $ defn collect-response-data! (res cb!) (node/response-body-text res cb!) &unit
-          :examples $ []
           :schema $ quote $ Fn node/NodeIncomingResponseHost
             Fn String $ -> Unit
             -> Unit
@@ -182,7 +172,6 @@
                     _ $ Result :ok $ assert-type text skir.schema/BodyValue
               (:none)
                 Result :ok $ assert-type text skir.schema/BodyValue
-          :examples $ []
           :schema $ quote $ Fn (Option String) String
             -> $ Result skir.schema/BodyValue String
           :tests $ [] $ %{} 'TestEntry (:name |decodes-content-types)
@@ -212,14 +201,12 @@
           :doc "|Unsupported legacy placeholder that raises an explicit error. Use skir.client/request! with HttpMethod :delete instead."
           :code $ quote $ defn delete! (url options cb)
             raise "|skir.client/delete! is not supported; use skir.client/request! with HttpMethod :delete"
-          :examples $ []
           :schema $ quote $ Fn String Options Callback (-> Unit) (:generics Options Callback)
           :tests $ [] $ %{} 'TestEntry (:expect-trap "|not supported") (:name |raises-unsupported)
             :code $ quote $ delete! |http://127.0.0.1/ ({}) &unit
-        'fetch! $ %{} 'CodeEntry (:doc |)
+        'fetch! $ %{} 'CodeEntry
           :code $ quote $ defn fetch! (url cb)
             get! url ({}) cb
-          :examples $ []
           :schema $ quote $ Fn String
             Fn skir.schema/Response $ -> Unit
             -> JsObject
@@ -248,7 +235,6 @@
                                 (:err message) (raise message)
                               _ $ assert-type text skir.schema/BodyValue
                           (:none) (assert-type text skir.schema/BodyValue)
-          :examples $ []
           :schema $ quote $ Fn String (Map Tag V)
             Fn skir.schema/Response $ -> Unit
             -> JsObject
@@ -258,7 +244,6 @@
           :doc "|Unsupported legacy placeholder that raises an explicit error. Use skir.client/request! with HttpMethod :post instead."
           :code $ quote $ defn post! (url data options cb)
             raise "|skir.client/post! is not supported; use skir.client/request! with HttpMethod :post"
-          :examples $ []
           :schema $ quote $ Fn String Body Options Callback (-> Unit) (:generics Body Options Callback)
           :tests $ [] $ %{} 'TestEntry (:expect-trap "|not supported") (:name |raises-unsupported)
             :code $ quote $ post! |http://127.0.0.1/ |body ({}) &unit
@@ -266,7 +251,6 @@
           :doc "|Unsupported legacy placeholder that raises an explicit error. Use skir.client/request! with HttpMethod :put instead."
           :code $ quote $ defn put! (url data options cb)
             raise "|skir.client/put! is not supported; use skir.client/request! with HttpMethod :put"
-          :examples $ []
           :schema $ quote $ Fn String Body Options Callback (-> Unit) (:generics Body Options Callback)
           :tests $ [] $ %{} 'TestEntry (:expect-trap "|not supported") (:name |raises-unsupported)
             :code $ quote $ put! |http://127.0.0.1/ |body ({}) &unit
@@ -305,7 +289,6 @@
                                   = (.-status-text resp) |
                                   , None $ Some (.-status-text resp)
                               Result :ok $ skir.schema/Response :code (.-status resp) :message msg :headers ({}) :body $ Some parsed-body
-          :examples $ []
           :schema $ quote $ Fn String shared/HttpMethod (Map skir.schema/HeaderName skir.schema/HeaderValue) (Option skir.schema/BodyValue)
             -> $ Result skir.schema/Response shared/JsError
             :features :js-ffi
@@ -317,7 +300,6 @@
               (Tag tag) (to-lispy-string tag)
               (EdnValue value) (edn:format value)
               (JsonValue value) (json:stringify value)
-          :examples $ []
           :schema $ quote $ Fn skir.schema/BodyValue (-> String)
           :tests $ [] $ %{} 'TestEntry (:name |serializes-body-variants)
             :code $ quote $ do
@@ -330,21 +312,19 @@
                 serialize-body $ JsonValue :object $ {}
                   |k $ JsonValue :number 1
                 , "|{\"k\":1}"
-      :ns $ %{} 'NsEntry (:doc |)
-        :code $ quote $ ns skir.client
-          :require (js-ffi.node :as node) (js-ffi.shared :as shared)
-            skir.util :refer $ key->str
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns skir.client $ :require (js-ffi.node :as node) (js-ffi.shared :as shared)
+          skir.util :refer $ key->str
     'skir.core $ %{} 'FileEntry
       :defs $ {}
-        'ReqHandlerSlotHost $ %{} 'CodeEntry (:doc |)
+        'ReqHandlerSlotHost $ %{} 'CodeEntry
           :code $ quote $ deftrait ReqHandlerSlotHost
             :handler $ JsNullish $ Fn js-ffi.node/NodeRequestHost js-ffi.node/NodeServerResponseHost (-> Unit) (:features :io :js-ffi :state)
-          :examples $ []
           :ffi $ {} (:backend :js) (:kind :external-object) (:target :node)
             :names $ {} $ :handler |__skir_req_handler__
             :writable $ #{} :handler
           :schema $ quote Trait
-        'create-server! $ %{} 'CodeEntry (:doc |)
+        'create-server! $ %{} 'CodeEntry
           :code $ quote $ defn create-server! (handler user-options) (reset-req-handler! handler)
             let
                 options-map $ match user-options
@@ -374,7 +354,6 @@
                           unsafe-coerce value $ Fn skir.schema/ServerOptions $ -> Unit
                           :after-start default-options
               start-server! options
-          :examples $ []
           :schema $ quote $ Fn
             Fn skir.schema/Request node/NodeServerResponseHost (-> R) (:features :io :js-ffi :state)
             Option $ Map Tag V
@@ -398,22 +377,20 @@
                   create-server! handler None
               assert= true $ fn? register
             :tags $ #{} :unit
-        'create-typed-server! $ %{} 'CodeEntry (:doc |)
+        'create-typed-server! $ %{} 'CodeEntry
           :code $ quote $ defn create-typed-server! (handler options) (reset-typed-req-handler! handler) (start-server! options)
-          :examples $ []
           :schema $ quote $ Fn
             Fn skir.schema/Request node/NodeServerResponseHost (-> skir.schema/ResponseAction) (:features :io :js-ffi :state)
             , skir.schema/ServerOptions (-> node/NodeServerHost) (:features :io :js-ffi :state)
-        'default-options $ %{} 'CodeEntry (:doc |)
+        'default-options $ %{} 'CodeEntry
           :code $ quote $ def default-options
             skir.schema/ServerOptions :port 4000 :after-start
               fn (options)
                 println $ str "|Server listening on " $ :port options
                 , &unit
               , :host |0.0.0.0
-          :examples $ []
           :schema $ quote skir.schema/ServerOptions
-        'end-response-body! $ %{} 'CodeEntry (:doc |)
+        'end-response-body! $ %{} 'CodeEntry
           :code $ quote $ defn end-response-body! (res body)
             res .end! $ if (js-nullish? body) | $ match (try-decode-map-as body String)
               (:ok text) text
@@ -433,9 +410,8 @@
                                 raw $ js/JSON.stringify body
                               if (js-nullish? raw) | $ js-ffi.contract/expect-string |JSON.stringify raw
             , &unit
-          :examples $ []
           :schema $ quote $ Fn node/NodeServerResponseHost Body (-> Unit) (:generics Body) (:features :js-ffi)
-        'handle-request! $ %{} 'CodeEntry (:doc |)
+        'handle-request! $ %{} 'CodeEntry
           :code $ quote $ defn handle-request! (req res handler)
             match
               try-js $ let
@@ -465,14 +441,13 @@
                           do (println |Response: response) (raise "|Unknown response!")
               (:ok _) &unit
               (:err err) (write-server-error! res err)
-          :examples $ []
           :schema $ quote $ Fn node/NodeRequestHost node/NodeServerResponseHost
             Fn skir.schema/Request node/NodeServerResponseHost (-> R) (:features :io :js-ffi :state)
             -> Unit
             :generics R
             :features :io :js-ffi :state
             :open :decode
-        'query-params->map $ %{} 'CodeEntry (:doc |)
+        'query-params->map $ %{} 'CodeEntry
           :code $ quote $ defn query-params->map (value)
             let
                 result $ ref $ assert-type ({}) (Map String skir.schema/QueryValue)
@@ -489,11 +464,10 @@
                   quote skir.schema/QueryValue
                 , &unit
               deref result
-          :examples $ []
           :schema $ quote $ Fn shared/UrlSearchParamsHost
             -> $ Map String skir.schema/QueryValue
             :features :js-ffi
-        'req->edn $ %{} 'CodeEntry (:doc |)
+        'req->edn $ %{} 'CodeEntry
           :code $ quote $ defn req->edn (req)
             let
                 url $ .unwrap-or
@@ -510,9 +484,8 @@
                 , :url url :path
                   .unwrap-or (nth url-pieces 0) |
                   , :querystring querystring :query query-data :headers (.-headers req) :body None :original-request $ Some req
-          :examples $ []
           :schema $ quote $ Fn node/NodeRequestHost (-> skir.schema/Request) (:features :js-ffi)
-        'req-handler-slot $ %{} 'CodeEntry (:doc |)
+        'req-handler-slot $ %{} 'CodeEntry
           :code $ quote $ defn req-handler-slot ()
             let
                 g js/globalThis
@@ -525,21 +498,19 @@
                       calcit.js/js-set g slot-key js/undefined
                       js-cast g 'skir.core/ReqHandlerSlotHost
                 raise "|globalThis unavailable"
-          :examples $ []
           :schema $ quote $ Fn (-> ReqHandlerSlotHost) (:features :js-ffi)
-        'reset-req-handler! $ %{} 'CodeEntry (:doc |)
+        'reset-req-handler! $ %{} 'CodeEntry
           :code $ quote $ defn reset-req-handler! (handler)
             calcit.js/js-set (req-handler-slot) :handler $ fn (req res)
               fn-type $ Fn node/NodeRequestHost node/NodeServerResponseHost (-> Unit) (:features :io :state :js-ffi)
               handle-request! req res handler
             , &unit
-          :examples $ []
           :schema $ quote $ Fn
             Fn skir.schema/Request node/NodeServerResponseHost (-> R) (:features :io :js-ffi :state)
             -> Unit
             :generics R
             :features :io :js-ffi :state
-        'reset-typed-req-handler! $ %{} 'CodeEntry (:doc |)
+        'reset-typed-req-handler! $ %{} 'CodeEntry
           :code $ quote $ defn reset-typed-req-handler! (handler)
             calcit.js/js-set (req-handler-slot) :handler $ fn (req res)
               fn-type $ Fn node/NodeRequestHost node/NodeServerResponseHost (-> Unit) (:features :io :state :js-ffi)
@@ -559,12 +530,11 @@
                 (:ok _) &unit
                 (:err err) (write-server-error! res err)
             , &unit
-          :examples $ []
           :schema $ quote $ Fn
             Fn skir.schema/Request node/NodeServerResponseHost (-> skir.schema/ResponseAction) (:features :io :js-ffi :state)
             -> Unit
             :features :io :js-ffi :state
-        'start-server! $ %{} 'CodeEntry (:doc |)
+        'start-server! $ %{} 'CodeEntry
           :code $ quote $ defn start-server! (options)
             let
                 raw-server $ node/http-create-server $ fn (req res)
@@ -578,9 +548,8 @@
                   (:after-start options) options
                   , &unit
               , raw-server
-          :examples $ []
           :schema $ quote $ Fn skir.schema/ServerOptions (-> node/NodeServerHost) (:features :io :js-ffi :state)
-        'write-response! $ %{} 'CodeEntry (:doc |)
+        'write-response! $ %{} 'CodeEntry
           :code $ quote $ defn write-response! (res edn-res)
             let
                 edn-res $ match
@@ -612,9 +581,8 @@
                 (:some body) (end-response-body! res body)
                 (:none) (end-response-body! res |)
               , &unit
-          :examples $ []
           :schema $ quote $ Fn node/NodeServerResponseHost Input (-> Unit) (:generics Input) (:features :js-ffi)
-        'write-server-error! $ %{} 'CodeEntry (:doc |)
+        'write-server-error! $ %{} 'CodeEntry
           :code $ quote $ defn write-server-error! (res err) (js/console.error err)
             when-not
               contract/expect-bool |ServerResponse.writableEnded $ js/Reflect.get res |writableEnded
@@ -626,9 +594,8 @@
                 do (calcit.js/js-set res :status-code 500) (calcit.js/js-set res :status-message "|Server Error")
                   res .end! $ str (to-lispy-string err) &newline &newline
             , &unit
-          :examples $ []
           :schema $ quote $ Fn node/NodeServerResponseHost E (-> Unit) (:generics E) (:features :js-ffi)
-        'write-typed-response! $ %{} 'CodeEntry (:doc |)
+        'write-typed-response! $ %{} 'CodeEntry
           :code $ quote $ defn write-typed-response! (res response)
             calcit.js/js-set res :status-code $ :code response
             calcit.js/js-set res :status-message $ .unwrap-or (:message response) |OK
@@ -646,34 +613,29 @@
                 res .set-header! name text
             end-response-body! res $ .unwrap-or (:body response) |
             , &unit
-          :examples $ []
           :schema $ quote $ Fn node/NodeServerResponseHost skir.schema/Response (-> Unit) (:features :js-ffi)
-      :ns $ %{} 'NsEntry (:doc |)
-        :code $ quote $ ns skir.core
-          :require (js-ffi.node :as node) (js-ffi.shared :as shared)
-            skir.util :refer $ key->str
-            js-ffi.contract :as contract
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns skir.core $ :require (js-ffi.node :as node) (js-ffi.shared :as shared)
+          skir.util :refer $ key->str
+          js-ffi.contract :as contract
     'skir.router $ %{} 'FileEntry
       :defs $ {}
-        'MatchResult $ %{} 'CodeEntry (:doc |)
+        'MatchResult $ %{} 'CodeEntry
           :code $ quote $ defstruct MatchResult (:matches? Bool) (:contains? Bool)
             :rest $ Option $ List skir.router/RoutePart
             :data $ Map Tag String
             :result $ Option skir.router/RouteRemainder
             :message $ Option $ List String
-          :examples $ []
           :schema $ quote StructDef
-        'RoutePart $ %{} 'CodeEntry (:doc |)
+        'RoutePart $ %{} 'CodeEntry
           :code $ quote $ defenum RoutePart (:literal String) (:parameter Tag)
-          :examples $ []
           :schema $ quote EnumDef
-        'RouteRemainder $ %{} 'CodeEntry (:doc |)
+        'RouteRemainder $ %{} 'CodeEntry
           :code $ quote $ defenum RouteRemainder
             :rule $ List skir.router/RoutePart
             :path $ List String
-          :examples $ []
           :schema $ quote EnumDef
-        'expand-rule $ %{} 'CodeEntry (:doc |)
+        'expand-rule $ %{} 'CodeEntry
           :code $ quote $ defn expand-rule (rule-string)
             .map (split rule-string |/)
               fn (part)
@@ -681,10 +643,9 @@
                 if (starts-with? part |:)
                   RoutePart :parameter $ to-tag $ .slice part 1
                   RoutePart :literal part
-          :examples $ []
           :schema $ quote $ Fn String
             -> $ List RoutePart
-        'match-chunks $ %{} 'CodeEntry (:doc |)
+        'match-chunks $ %{} 'CodeEntry
           :code $ quote $ defn match-chunks (result segments rule)
             cond
                 and (empty? segments) (empty? rule)
@@ -711,9 +672,8 @@
                     if (= segment expected)
                       recur result (rest segments) (rest rule)
                       struct-with result $ :message $ Some ([] segment expected)
-          :examples $ []
           :schema $ quote $ Fn MatchResult (List String) (List RoutePart) (-> MatchResult)
-        'match-path $ %{} 'CodeEntry (:doc |)
+        'match-path $ %{} 'CodeEntry
           :code $ quote $ defn match-path (real-path rule-path)
             let
                 segments $ .filter (split real-path |/)
@@ -737,45 +697,38 @@
                 assert=
                   Some $ [] |users |posts
                   :message result
-      :ns $ %{} 'NsEntry (:doc |)
-        :code $ quote $ ns skir.router
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns skir.router
     'skir.schema $ %{} 'FileEntry
       :defs $ {}
-        'BodyValue $ %{} 'CodeEntry (:doc |)
+        'BodyValue $ %{} 'CodeEntry
           :code $ quote $ defunion BodyValue String Tag EdnValue JsonValue
-          :examples $ []
           :schema $ quote UnionDef
-        'DeferredResponse $ %{} 'CodeEntry (:doc |)
+        'DeferredResponse $ %{} 'CodeEntry
           :code $ quote $ defstruct DeferredResponse
             :start $ Fn
               Fn skir.schema/Response $ -> Unit
               -> Unit
-          :examples $ []
           :schema $ quote StructDef
         'HeaderName $ %{} 'CodeEntry (:doc "|Header names accepted by a typed HTTP response.")
           :code $ quote $ defunion HeaderName Tag String
-          :examples $ []
           :schema $ quote UnionDef
         'HeaderValue $ %{} 'CodeEntry
           :doc "|Header values converted to text when writing a typed HTTP response."
           :code $ quote $ defunion HeaderValue skir.schema/HeaderName Number Bool
-          :examples $ []
           :schema $ quote UnionDef
-        'LegacyResponseValue $ %{} 'CodeEntry (:doc |)
+        'LegacyResponseValue $ %{} 'CodeEntry
           :code $ quote $ defunion LegacyResponseValue String Number Bool Tag EdnValue JsonValue (Map skir.schema/HeaderName skir.schema/HeaderValue)
-          :examples $ []
           :schema $ quote UnionDef
-        'QueryValue $ %{} 'CodeEntry (:doc |)
+        'QueryValue $ %{} 'CodeEntry
           :code $ quote $ defunion QueryValue String (List String)
-          :examples $ []
           :schema $ quote UnionDef
-        'Request $ %{} 'CodeEntry (:doc |)
+        'Request $ %{} 'CodeEntry
           :code $ quote $ defstruct Request (:method Tag) (:url String) (:path String) (:querystring String)
             :query $ Map String skir.schema/QueryValue
             :headers JsObject
             :body $ Option skir.schema/BodyValue
             :original-request $ Option js-ffi.node/NodeRequestHost
-          :examples $ []
           :schema $ quote StructDef
           :tests $ [] $ %{} 'TestEntry (:name |typed-query-union-handler)
             :code $ quote $ let
@@ -789,12 +742,11 @@
                         (List items) items
                     (:none) ([])
               assert= true $ fn? read-values
-        'Response $ %{} 'CodeEntry (:doc |)
+        'Response $ %{} 'CodeEntry
           :code $ quote $ defstruct Response (:code Number)
             :message $ Option String
             :headers $ Map skir.schema/HeaderName skir.schema/HeaderValue
             :body $ Option skir.schema/BodyValue
-          :examples $ []
           :schema $ quote StructDef
           :tests $ [] $ %{} 'TestEntry (:name |typed-number-and-bool-headers)
             :code $ quote $ let
@@ -805,66 +757,56 @@
                 get (:headers response) |x-count
               assert= (Some true)
                 get (:headers response) |x-enabled
-        'ResponseAction $ %{} 'CodeEntry (:doc |)
+        'ResponseAction $ %{} 'CodeEntry
           :code $ quote $ defunion ResponseAction skir.schema/Response skir.schema/DeferredResponse skir.schema/ResponseEffect
-          :examples $ []
           :schema $ quote UnionDef
-        'ResponseEffect $ %{} 'CodeEntry (:doc |)
+        'ResponseEffect $ %{} 'CodeEntry
           :code $ quote $ defenum ResponseEffect (:handled)
-          :examples $ []
           :schema $ quote EnumDef
-        'ServerOptions $ %{} 'CodeEntry (:doc |)
+        'ServerOptions $ %{} 'CodeEntry
           :code $ quote $ defstruct ServerOptions (:port Number)
             :after-start $ Fn skir.schema/ServerOptions $ -> Unit
             :host String
-          :examples $ []
           :schema $ quote StructDef
-        'request $ %{} 'CodeEntry (:doc |)
+        'request $ %{} 'CodeEntry
           :code $ quote $ def request
             Request :method :get :url | :path | :querystring | :query ({}) :headers (skir.util/empty-headers) :body None :original-request None
-          :examples $ []
           :schema $ quote Request
-        'response $ %{} 'CodeEntry (:doc |)
+        'response $ %{} 'CodeEntry
           :code $ quote $ def response
             Response :code 200 :message None :headers ({}) :body None
-          :examples $ []
           :schema $ quote Response
-      :ns $ %{} 'NsEntry (:doc |)
-        :code $ quote $ ns skir.schema
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns skir.schema
     'skir.util $ %{} 'FileEntry
       :defs $ {}
-        'clear! $ %{} 'CodeEntry (:doc |)
+        'clear! $ %{} 'CodeEntry
           :code $ quote $ defn clear! () (shared/console-clear!)
             ; -> js/process .-stdout $ .write $ read-string | \033c
-          :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :js-ffi)
         'collect-body-str $ %{} 'CodeEntry
           :doc "|based on https://nodejs.org/en/docs/guides/anatomy-of-an-http-transaction"
           :code $ quote $ defn collect-body-str (request cb) (node/request-body-text request cb)
-          :examples $ []
           :schema $ quote $ Fn node/NodeRequestHost
             Option $ Fn String $ -> Unit
             -> shared/PromiseHost
             :features :js-ffi
-        'delay! $ %{} 'CodeEntry (:doc |)
+        'delay! $ %{} 'CodeEntry
           :code $ quote $ defn delay! (duration task)
             node/set-timeout! task $ * 1000 duration
             , &unit
-          :examples $ []
           :schema $ quote $ Fn Number
             Fn $ -> Unit
             -> Unit
             :features :js-ffi
-        'empty-headers $ %{} 'CodeEntry (:doc |)
+        'empty-headers $ %{} 'CodeEntry
           :code $ quote $ defn empty-headers () (calcit.js/&js-object)
-          :examples $ []
           :schema $ quote $ Fn (-> JsObject) (:features :js-ffi)
-        'key->str $ %{} 'CodeEntry (:doc |)
+        'key->str $ %{} 'CodeEntry
           :code $ quote $ defn key->str (v)
             match (try-decode-map-as v Tag)
               (:ok tag) (to-string tag)
               (:err _) (str v)
-          :examples $ []
           :schema $ quote $ Fn T (-> String) (:generics T)
           :tests $ [] $ %{} 'TestEntry (:name |key-conversions)
             :code $ quote $ do
@@ -878,7 +820,6 @@
         'promise-create $ %{} 'CodeEntry
           :doc "|Create a PromiseHost from a typed (resolve reject) executor."
           :code $ quote $ defn promise-create (executor) (shared/promise-create executor)
-          :examples $ []
           :schema $ quote $ Fn
             Fn
               Fn T $ -> Unit
@@ -890,8 +831,6 @@
         'promise? $ %{} 'CodeEntry
           :doc "|based on https://stackoverflow.com/questions/27746304/how-do-i-tell-if-an-object-is-a-promise"
           :code $ quote $ defn promise? (x) (shared/promise? x)
-          :examples $ []
           :schema $ quote $ Fn T (-> Bool) (:generics T) (:features :js-ffi)
-      :ns $ %{} 'NsEntry (:doc |)
-        :code $ quote $ ns skir.util
-          :require (js-ffi.node :as node) (js-ffi.shared :as shared)
+      :ns $ %{} 'NsEntry $ :code
+        quote $ ns skir.util $ :require (js-ffi.node :as node) (js-ffi.shared :as shared)
