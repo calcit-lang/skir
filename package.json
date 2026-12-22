@@ -7,6 +7,6 @@
   "author": "jiyinyiyong",
   "license": "MIT",
   "dependencies": {
-    "@calcit/procs": "0.69.8"
+    "@calcit/procs": "0.75.0"
   }
 }
