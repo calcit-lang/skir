@@ -6,10 +6,9 @@
     {}
       :description "||Node.js HTTP server and client toolkit smoke entry"
       :init-fn 'skir.app.main/main!
-      :mode :js
       :reload-fn 'skir.app.main/reload!
       :target :node
-      :modules $ [] |respo-router.calcit/ |js-ffi/
+      :modules $ []
   :files $ {}
     'skir.app.main $ %{} 'FileEntry
       :defs $ {}
@@ -375,7 +374,8 @@
                   fn-type $ Fn (-> node/NodeServerHost) (:features :io :state :js-ffi)
                   reset-req-handler! handler
                   create-server! handler None
-              assert= true $ fn? register
+              assert-type register $ Fn (-> node/NodeServerHost) (:features :io :state :js-ffi)
+              assert= 0 @*seen
             :tags $ #{} :unit
         'create-typed-server! $ %{} 'CodeEntry
           :code $ quote $ defn create-typed-server! (handler options) (reset-typed-req-handler! handler) (start-server! options)
@@ -741,7 +741,8 @@
                         (String text) ([] text)
                         (List items) items
                     (:none) ([])
-              assert= true $ fn? read-values
+              assert-type read-values $ Fn Request $ -> (List String)
+              assert= true true
         'Response $ %{} 'CodeEntry
           :code $ quote $ defstruct Response (:code Number)
             :message $ Option String
