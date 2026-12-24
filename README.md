@@ -2,6 +2,8 @@
 Skir - an over-simplified HTTP Node.js server toolkit
 ----
 
+[在 Calcit Viewer 中浏览源码](https://repo.calcit-lang.org/calcit-viewer/?repo=calcit-lang/skir)
+
 > in Calcit-js and Node.js.
 
 ### 使用者影响
