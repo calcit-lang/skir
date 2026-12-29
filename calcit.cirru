@@ -216,11 +216,11 @@
               node/response-body-text res $ fn (text)
                 let
                     content-type $ node/response-header res |content-type
-                    status-code $ .-status-code res
+                    status-code $ res :status-code
                   cb $ skir.schema/Response :code
                     if (js-nullish? status-code) 0 $ js-ffi.contract/expect-number |response.statusCode status-code
                     , :message
-                      js-nullish->option $ .-status-message res
+                      js-nullish->option $ res :status-message
                       , :headers ({}) :body $ Some
                         match content-type
                           (:some kind)
@@ -278,16 +278,16 @@
                     (:err err) (Result :err err)
                     (:ok text)
                       let
-                          content-type $ shared/headers-get (.-headers resp) |content-type
+                          content-type $ shared/headers-get (resp :headers) |content-type
                         match (decode-body content-type text)
                           (:err message)
                             Result :err $ shared/JsError :kind (shared/JsErrorKind :unknown |DecodeError) :name |DecodeError :message message :stack None
                           (:ok parsed-body)
                             let
                                 msg $ if
-                                  = (.-status-text resp) |
-                                  , None $ Some (.-status-text resp)
-                              Result :ok $ skir.schema/Response :code (.-status resp) :message msg :headers ({}) :body $ Some parsed-body
+                                  = (resp :status-text) |
+                                  , None $ Some (resp :status-text)
+                              Result :ok $ skir.schema/Response :code (resp :status) :message msg :headers ({}) :body $ Some parsed-body
           :schema $ quote $ Fn String shared/HttpMethod (Map skir.schema/HeaderName skir.schema/HeaderValue) (Option skir.schema/BodyValue)
             -> $ Result skir.schema/Response shared/JsError
             :features :js-ffi
@@ -349,9 +349,13 @@
                     , :after-start $ match after-start-value
                       (:none) (:after-start default-options)
                       (:some value)
-                        if (fn? value)
-                          unsafe-coerce value $ Fn skir.schema/ServerOptions $ -> Unit
-                          :after-start default-options
+                        match
+                          js-value:as-callable $ js-value:from value
+                          (:some callback)
+                            fn (server-options)
+                              js/Reflect.apply callback js/undefined $ js/Array.of server-options
+                              , &unit
+                          (:none) (:after-start default-options)
               start-server! options
           :schema $ quote $ Fn
             Fn skir.schema/Request node/NodeServerResponseHost (-> R) (:features :io :js-ffi :state)
@@ -421,24 +425,25 @@
                   try-decode-map-as response $ Map Dynamic Dynamic
                   (:ok response-map) (write-response! res response-map)
                   (:err _)
-                    cond
-                        fn? response
-                        let
-                            callback-handler $ unsafe-coerce response $ Fn
-                              Fn Dynamic $ -> Unit
-                              -> Unit
-                          callback-handler $ fn (response-data) (write-response! res response-data)
-                      (shared/promise? response)
-                        let
-                            promise $ js-cast response 'js-ffi.shared/PromiseHost
-                          promise .then! $ fn (result) (write-response! res result)
-                          promise .catch! $ fn (err) (js/console.error err) (raise err)
+                    match
+                      js-value:as-callable $ js-value:from response
+                      (:some callback-handler)
+                        do
+                          js/Reflect.apply callback-handler js/undefined $ js/Array.of $ fn (response-data) (write-response! res response-data)
                           , &unit
-                      true $ match (try-decode-map-as response Tag)
-                        (:ok tag)
-                          if (= tag :effect) &unit $ do (println |Response: response) (raise "|Unknown response!")
-                        (:err _)
-                          do (println |Response: response) (raise "|Unknown response!")
+                      (:none)
+                        cond
+                            shared/promise? response
+                            let
+                                promise $ js-cast response 'js-ffi.shared/PromiseHost
+                              promise .then! $ fn (result) (write-response! res result)
+                              promise .catch! $ fn (err) (js/console.error err) (raise err)
+                              , &unit
+                          true $ match (try-decode-map-as response Tag)
+                            (:ok tag)
+                              if (= tag :effect) &unit $ do (println |Response: response) (raise "|Unknown response!")
+                            (:err _)
+                              do (println |Response: response) (raise "|Unknown response!")
               (:ok _) &unit
               (:err err) (write-server-error! res err)
           :schema $ quote $ Fn node/NodeRequestHost node/NodeServerResponseHost
@@ -495,15 +500,17 @@
                   (:none)
                     let
                         slot-key |__skir_req_handler__
-                      calcit.js/js-set g slot-key js/undefined
+                      js/Reflect.set g slot-key js/undefined
                       js-cast g 'skir.core/ReqHandlerSlotHost
                 raise "|globalThis unavailable"
           :schema $ quote $ Fn (-> ReqHandlerSlotHost) (:features :js-ffi)
         'reset-req-handler! $ %{} 'CodeEntry
           :code $ quote $ defn reset-req-handler! (handler)
-            calcit.js/js-set (req-handler-slot) :handler $ fn (req res)
-              fn-type $ Fn node/NodeRequestHost node/NodeServerResponseHost (-> Unit) (:features :io :state :js-ffi)
-              handle-request! req res handler
+            calcit.js/set!
+              .-handler $ req-handler-slot
+              fn (req res)
+                fn-type $ Fn node/NodeRequestHost node/NodeServerResponseHost (-> Unit) (:features :io :state :js-ffi)
+                handle-request! req res handler
             , &unit
           :schema $ quote $ Fn
             Fn skir.schema/Request node/NodeServerResponseHost (-> R) (:features :io :js-ffi :state)
@@ -512,23 +519,25 @@
             :features :io :js-ffi :state
         'reset-typed-req-handler! $ %{} 'CodeEntry
           :code $ quote $ defn reset-typed-req-handler! (handler)
-            calcit.js/js-set (req-handler-slot) :handler $ fn (req res)
-              fn-type $ Fn node/NodeRequestHost node/NodeServerResponseHost (-> Unit) (:features :io :state :js-ffi)
-              match
-                try-js $ let
-                    action $ handler (req->edn req) res
-                  match action
-                    (skir.schema/Response response) (write-typed-response! res response)
-                    (skir.schema/DeferredResponse deferred)
-                        :start deferred
-                        fn (response)
-                          match
-                            try-js $ write-typed-response! res response
-                            (:ok _) &unit
-                            (:err err) (write-server-error! res err)
-                    (skir.schema/ResponseEffect effect) &unit
-                (:ok _) &unit
-                (:err err) (write-server-error! res err)
+            calcit.js/set!
+              .-handler $ req-handler-slot
+              fn (req res)
+                fn-type $ Fn node/NodeRequestHost node/NodeServerResponseHost (-> Unit) (:features :io :state :js-ffi)
+                match
+                  try-js $ let
+                      action $ handler (req->edn req) res
+                    match action
+                      (skir.schema/Response response) (write-typed-response! res response)
+                      (skir.schema/DeferredResponse deferred)
+                          :start deferred
+                          fn (response)
+                            match
+                              try-js $ write-typed-response! res response
+                              (:ok _) &unit
+                              (:err err) (write-server-error! res err)
+                      (skir.schema/ResponseEffect effect) &unit
+                  (:ok _) &unit
+                  (:err err) (write-server-error! res err)
             , &unit
           :schema $ quote $ Fn
             Fn skir.schema/Request node/NodeServerResponseHost (-> skir.schema/ResponseAction) (:features :io :js-ffi :state)
@@ -556,18 +565,20 @@
                   try-decode-map-as edn-res $ Map Tag skir.schema/LegacyResponseValue
                   (:ok value) value
                   (:err _) (raise "|expects response map")
-              calcit.js/js-set res :status-code $ match (get edn-res :code)
-                (:some response-code)
-                  match (try-decode-map-as response-code Number)
-                    (:ok code) code
-                    (:err _) 200
-                (:none) 200
-              calcit.js/js-set res :status-message $ match (get edn-res :message)
-                (:some response-message)
-                  match (try-decode-map-as response-message String)
-                    (:ok message) message
-                    (:err _) |OK
-                (:none) |OK
+              calcit.js/set! (.-status-code res)
+                match (get edn-res :code)
+                  (:some response-code)
+                    match (try-decode-map-as response-code Number)
+                      (:ok code) code
+                      (:err _) 200
+                  (:none) 200
+              calcit.js/set! (.-status-message res)
+                match (get edn-res :message)
+                  (:some response-message)
+                    match (try-decode-map-as response-message String)
+                      (:ok message) message
+                      (:err _) |OK
+                  (:none) |OK
               &doseq
                 entry $ map-entries $ match (get edn-res :headers)
                   (:some response-headers)
@@ -591,14 +602,17 @@
                 do
                   js/Reflect.apply (js/Reflect.get res |destroy) res $ js/Array.of
                   , &unit
-                do (calcit.js/js-set res :status-code 500) (calcit.js/js-set res :status-message "|Server Error")
+                do
+                  calcit.js/set! (.-status-code res) 500
+                  calcit.js/set! (.-status-message res) "|Server Error"
                   res .end! $ str (to-lispy-string err) &newline &newline
             , &unit
           :schema $ quote $ Fn node/NodeServerResponseHost E (-> Unit) (:generics E) (:features :js-ffi)
         'write-typed-response! $ %{} 'CodeEntry
           :code $ quote $ defn write-typed-response! (res response)
-            calcit.js/js-set res :status-code $ :code response
-            calcit.js/js-set res :status-message $ .unwrap-or (:message response) |OK
+            calcit.js/set! (.-status-code res) (:code response)
+            calcit.js/set! (.-status-message res)
+              .unwrap-or (:message response) |OK
             &doseq
               entry $ map-entries $ :headers response
               let
@@ -655,23 +669,22 @@
               (and (not (empty? segments)) (empty? rule))
                 struct-with result (:contains? true)
                   :result $ Some $ RouteRemainder :path segments
-              true $ let
-                  segment $
-                    first segments
-                    , .unwrap
-                  route-part $
-                    first rule
-                    , .unwrap
-                match route-part
-                  (:parameter key)
-                    recur
-                      struct-with result $ :data $ assoc (:data result) key segment
-                      rest segments
-                      rest rule
-                  (:literal expected)
-                    if (= segment expected)
-                      recur result (rest segments) (rest rule)
-                      struct-with result $ :message $ Some ([] segment expected)
+              true $ match (first segments)
+                (:some segment)
+                  match (first rule)
+                    (:some route-part)
+                      match route-part
+                        (:parameter key)
+                          recur
+                            struct-with result $ :data $ assoc (:data result) key segment
+                            rest segments
+                            rest rule
+                        (:literal expected)
+                          if (= segment expected)
+                            recur result (rest segments) (rest rule)
+                            struct-with result $ :message $ Some ([] segment expected)
+                    (:none) result
+                (:none) result
           :schema $ quote $ Fn MatchResult (List String) (List RoutePart) (-> MatchResult)
         'match-path $ %{} 'CodeEntry
           :code $ quote $ defn match-path (real-path rule-path)
