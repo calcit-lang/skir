@@ -2,7 +2,7 @@
 Skir - an over-simplified HTTP Node.js server toolkit
 ----
 
-<a href="https://repo.calcit-lang.org/calcit-viewer/?repo=calcit-lang/skir" target="_blank" rel="noopener noreferrer">在 Calcit Viewer 中浏览源码</a>
+在 <a href="https://viewer.calcit-lang.org/?repo=calcit-lang/skir" target="_blank" rel="noopener noreferrer">Calcit Viewer</a> 中浏览源码
 
 > in Calcit-js and Node.js.
 
@@ -39,7 +39,6 @@ HTTP 解码保留缺失参数、空字符串和重复参数的顺序。响应头
 ```cirru.no-run
 skir.core/create-typed-server!
   fn (request response)
-    fn-type $ Fn skir.schema/Request js-ffi.node/NodeServerResponseHost $ -> skir.schema/ResponseAction
     struct-with skir.schema/response $ :body $ Option :some (:path request)
   struct-with skir.core/default-options $ :host |127.0.0.1
 ```
@@ -52,11 +51,11 @@ WIP...
 ns demo $ :require (skir.core :as skir) (skir.schema :as schema)
 
 let
-    on-request! $ fn (req-edn res)
-      fn-type $ Fn skir.schema/Request js-ffi.node/NodeServerResponseHost $ -> Dynamic
-      {} (:code 200) (:message |OK)
-        :headers $ {} $ :Content-Type |application/cirru-edn
-        :body $ {} $ :message "|Hello World!"
+    on-request! $ the (Fn skir.schema/Request js-ffi.node/NodeServerResponseHost $ -> Dynamic)
+      fn (req-edn res)
+        {} (:code 200) (:message |OK)
+          :headers $ {} $ :Content-Type |application/cirru-edn
+          :body $ {} $ :message "|Hello World!"
   ; "create server"
   skir/create-server! on-request! $ Option :none
   ; "handle on reload"
