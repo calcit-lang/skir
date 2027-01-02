@@ -51,7 +51,8 @@ WIP...
 ns demo $ :require (skir.core :as skir) (skir.schema :as schema)
 
 let
-    on-request! $ the (Fn skir.schema/Request js-ffi.node/NodeServerResponseHost $ -> Dynamic)
+    on-request! $ the
+      Fn skir.schema/Request js-ffi.node/NodeServerResponseHost $ -> Dynamic
       fn (req-edn res)
         {} (:code 200) (:message |OK)
           :headers $ {} $ :Content-Type |application/cirru-edn
