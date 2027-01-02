@@ -71,5 +71,6 @@ jobs:
     - name: Compile to JavaScript
       run: |
         calcit calcit.cirru js
+        calcit calcit.cirru --reload-fn skir.router/match-path js
         node tests/router-js.mjs
         node tests/http-js.mjs
